@@ -99,9 +99,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
           DOWNTIFY_HEALTHCHECK: '0',
           // mDNS can't leave the StartOS container network.
           DOWNTIFY_DISCOVERY: 'false',
-          // Requests arrive through the StartOS proxy on a private address;
-          // the container is not reachable any other way.
-          DOWNTIFY_TRUSTED_PROXIES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16',
         },
       },
       ready: {

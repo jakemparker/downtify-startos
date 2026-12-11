@@ -12,7 +12,7 @@ export const setAdminPassword = sdk.Action.withoutInput(
   async ({ effects }) => ({
     name: i18n('Set Admin Password'),
     description: i18n(
-      'Give the Downtify admin account a new random password and show it. Use this on first install, and any time you are locked out.',
+      'Give the Downtify account named admin a new random password and show it, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.',
     ),
     warning: i18n(
       'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.',

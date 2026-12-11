@@ -3,7 +3,7 @@ name: Build
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    branches: ['main']
     paths-ignore: ['*.md']
   pull_request:
     branches: ['main']
@@ -23,5 +23,6 @@ jobs:
     # natively on an arm64 runner), each .s9pk uploaded as a run artifact.
     uses: Start9Labs/start-technologies/.github/workflows/build.yml@master
     secrets:
-      # Signs the .s9pk with the same key every build.
+      # Optional. Set it to sign every build with the same key; without it,
+      # each build gets a throwaway key.
       DEV_KEY: ${{ secrets.DEV_KEY }}

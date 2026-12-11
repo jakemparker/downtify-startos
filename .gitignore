@@ -5,4 +5,6 @@ node_modules/
 .vscode/
 docker-images
 javascript
-ncc-cache.startos/
+ncc-cache
+.startos/
+

@@ -17,7 +17,7 @@ const dict = {
   'Music Folder Saved': 13,
   'Downtify now saves music to ${path}. In Jellyfin, add that same path as a music library. In Nextcloud, grant the shared volume to Nextcloud and it appears in Files as an external storage folder.': 14,
   'Set Admin Password': 15,
-  'Give the Downtify admin account a new random password and show it. Use this on first install, and any time you are locked out.': 16,
+  'Give the Downtify account named admin a new random password and show it, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.': 16,
   'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.': 17,
   'Admin Password Set': 18,
   'Sign in to Downtify with these credentials and save them in a password manager. You can change the password later in Settings > General.': 19,

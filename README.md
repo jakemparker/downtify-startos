@@ -17,7 +17,7 @@ User-facing instructions are in [instructions.md](instructions.md).
 | Tasks | Set Admin Password (critical, until done); Music Folder (important, on install) |
 | Backups | `music` and `main`, excluding `stream_cache`, `transcode_cache`, `ytdlp/in-progress`, `logs` |
 
-Environment set by the package: `DOWNLOAD_DIR`, `DATABASE_DIR=/data`, `DOWNTIFY_PORT=8000` (locks the port), `DOWNTIFY_HEALTHCHECK=0`, `DOWNTIFY_DISCOVERY=false`, `DOWNTIFY_TRUSTED_PROXIES` (private ranges; the container is reachable only through the StartOS proxy). Processes run with `umask 0000` so Nextcloud (`www-data`) and Jellyfin can use the files Downtify writes to a shared volume.
+Environment set by the package: `DOWNLOAD_DIR`, `DATABASE_DIR=/data`, `DOWNTIFY_PORT=8000` (locks the port), `DOWNTIFY_HEALTHCHECK=0`, `DOWNTIFY_DISCOVERY=false`. Processes run with `umask 0000` so Nextcloud (`www-data`) and Jellyfin can use the files Downtify writes to a shared volume.
 
 ## Building
 
