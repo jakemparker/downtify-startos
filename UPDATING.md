@@ -1,0 +1,26 @@
+# Updating this package
+
+## A new Downtify release
+
+1. Read the upstream release notes at https://github.com/henriquesebastiao/downtify/releases for
+   changes to environment variables, ports, folders or the health endpoint.
+2. Change the image tag in `startos/manifest/index.ts` (`ghcr.io/henriquesebastiao/downtify:<version>`).
+   The image is pinned by exact upstream version tag.
+3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes` that
+   link to the upstream notes.
+   - If the outgoing version has a migration, first copy it to `startos/versions/v<version>.ts`, rename
+     its export (for example `v_3_15_0_1`) and add it to `other` in `startos/versions/index.ts`.
+4. `npm ci && npm run check && make`.
+5. Sideload the new `.s9pk` and check: the service starts, the health check goes green, sign-in works,
+   a download lands in the music folder.
+6. Tag the release `v<upstream>_<revision>`, for example `v3.15.1_0`.
+
+## A package-only change
+
+Keep the upstream version and bump the revision after the colon (`3.15.0:1` → `3.15.0:2`), following
+the same migration rule as above.
+
+## Keeping the SDK current
+
+Compare `npm view @start9labs/start-sdk version` with `package.json` and read the SDK's `CHANGELOG.md`
+before bumping.
