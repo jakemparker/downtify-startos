@@ -27,3 +27,12 @@ the same migration rule as above.
 
 Compare `npm view @start9labs/start-sdk version` with `package.json` and read the SDK's `CHANGELOG.md`
 before bumping.
+
+## Building and sideloading
+
+Every pull request and push to `main` builds both architectures in GitHub Actions; download the `.s9pk`
+files from the run's artifacts. To build locally you need Docker, Node 22 and `start-cli`:
+`npm ci && make` produces `downtify_x86_64.s9pk` and `downtify_aarch64.s9pk`.
+
+Install with StartOS → **Sideload**, using the file for your server (`aarch64` for ARM, `x86_64` for
+Intel/AMD), or `make install` to build and install over the LAN.
