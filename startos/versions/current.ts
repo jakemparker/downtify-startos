@@ -15,21 +15,36 @@ export const current = VersionInfo.of({
   migrations: {
     // Moves the store from the main volume to the startos volume.
     up: async ({ effects }) => {
-      let saved: unknown
+      let raw: string
       try {
-        saved = JSON.parse(await fs.readFile(legacyStorePath(), 'utf8'))
+        raw = await fs.readFile(legacyStorePath(), 'utf8')
       } catch {
-        return // nothing to move, or unreadable: init seeds defaults
+        return // nothing to move: init seeds defaults
       }
-      // The file model's schema fills in or repairs any bad values.
-      await storeJson.merge(
-        effects,
-        saved as Parameters<typeof storeJson.merge>[1],
-      )
+      let saved: unknown = null
+      try {
+        saved = JSON.parse(raw)
+      } catch {
+        console.warn('Legacy startos-store.json is unreadable; using defaults')
+      }
+      // Only a JSON object can be merged; the file model's schema repairs
+      // any bad values inside it.
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        await storeJson.merge(
+          effects,
+          saved as Parameters<typeof storeJson.merge>[1],
+        )
+      } else if (saved !== null) {
+        console.warn(
+          'Legacy startos-store.json is not an object; using defaults',
+        )
+      }
       await fs.rm(legacyStorePath(), { force: true })
     },
     // Puts it back where 3.15.0:0 reads it.
     down: async () => {
+      // With no store, write nothing: 3.15.0:0 then asks for the admin
+      // password again, which is safer than assuming it was set.
       const saved = await storeJson.read().once()
       if (saved) {
         await fs.writeFile(legacyStorePath(), JSON.stringify(saved))
