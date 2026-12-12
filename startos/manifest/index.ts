@@ -12,7 +12,8 @@ export const manifest = setupManifest({
   description: { short, long },
   // main: database, settings and caches (/data).
   // music: built-in music folder (/downloads), used until a shared volume is chosen.
-  volumes: ['main', 'music'],
+  // startos: the package's own store.json; never mounted into Downtify.
+  volumes: ['main', 'music', 'startos'],
   sharedVolumes: true,
   images: {
     downtify: {

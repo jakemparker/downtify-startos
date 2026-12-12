@@ -8,15 +8,13 @@
 
 A self-hosted music downloader and player with one web interface. Paste a Spotify, YouTube Music, Deezer or SoundCloud link and Downtify saves tagged audio files, with cover art and lyrics, into your music folder. The same interface serves the Downtify phone apps.
 
-## Getting set up
+## First steps
 
 1. **Set the admin password.** StartOS asks you to run **Set Admin Password** before the first start. It shows the username (`admin`) and a random password once. Save them in a password manager.
 2. **Choose the music folder.** Run **Music Folder** (see below). If you skip it, music goes to Downtify's built-in storage, which no other service can see.
 3. Start Downtify, open the **Web UI**, sign in, and paste a link.
 
 ## Sharing music with Nextcloud and Jellyfin
-
-Shared volumes need StartOS 0.4.3 or later.
 
 1. In **System > Shared Volumes**, create a volume, for example `Media`, on the server's disk, an external drive or a network share.
 2. Grant it to **Downtify** with **read/write** access.

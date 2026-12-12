@@ -19,8 +19,8 @@ const shape = z.looseObject({
 
 export const storeJson = FileHelper.json(
   {
-    base: sdk.volumes.main,
-    subpath: '/startos-store.json',
+    base: sdk.volumes.startos,
+    subpath: '/store.json',
   },
   shape,
 )

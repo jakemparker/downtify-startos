@@ -11,7 +11,7 @@ const dataExclude = [
 ]
 
 export const { createBackup, restoreInit } = sdk.setupBackups(async () =>
-  sdk.Backups.ofVolumes('music').addVolume('main', {
+  sdk.Backups.ofVolumes('music', 'startos').addVolume('main', {
     backupOptions: { delete: true, exclude: dataExclude },
   }),
 )
