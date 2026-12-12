@@ -2,10 +2,14 @@
 
 ## Reporting a vulnerability in this package
 
-Report problems with the StartOS packaging (how Downtify is configured, stored, backed up or exposed on
-StartOS) privately through GitHub: **Security → Report a vulnerability** on
-https://github.com/jakemparker/downtify-startos. Please don't open a public issue for a security problem.
+Report problems with this package — how Downtify is configured, stored, backed up, or exposed on StartOS — through GitHub private vulnerability reporting:
+
+https://github.com/jakemparker/downtify-startos/security/advisories/new
+
+GitHub shows a report only to this repository's admins and security managers. Please don't open a public issue for a security problem.
+
+TODO(Jake): add an email address you actually read, and an OpenPGP key if you have one. The packaging guide asks for that private contact beside the GitHub form. No address is listed here on purpose.
 
 ## Vulnerabilities in Downtify itself
 
-Report those to the Downtify project: https://github.com/henriquesebastiao/downtify/security.
+A flaw in Downtify itself goes to the upstream project: https://github.com/henriquesebastiao/downtify/security

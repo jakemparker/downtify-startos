@@ -1,38 +1,39 @@
 # Updating this package
 
-## A new Downtify release
+## Determining the upstream version
 
-1. Read the upstream release notes at https://github.com/henriquesebastiao/downtify/releases for
-   changes to environment variables, ports, folders or the health endpoint.
-2. Change the image in `startos/manifest/index.ts` to
-   `ghcr.io/henriquesebastiao/downtify:<version>@sha256:<digest>`. Get the digest of the multi-arch
-   index (not a single-arch manifest) with
-   `docker buildx imagetools inspect ghcr.io/henriquesebastiao/downtify:<version>` (the top `Digest:`
-   line). Pinning the digest means a re-pushed tag can't change what the package installs.
-3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes` that
-   link to the upstream notes.
-   - If the outgoing version has a migration, first copy it to `startos/versions/v<version>.ts`, rename
-     its export (for example `v_3_15_0_1`) and add it to `other` in `startos/versions/index.ts`.
-4. `npm ci && npm run check && make`.
-5. Sideload the new `.s9pk` and check: the service starts, the health check goes green, sign-in works,
-   a download lands in the music folder.
-6. Tag the release `v<upstream>_<revision>`, for example `v3.15.1_0`.
+Downtify publishes releases at https://github.com/henriquesebastiao/downtify/releases. The image tag is the
+release name without a leading `v` (`3.15.0`, not `v3.15.0`). The pin is `images.downtify.source.dockerTag`
+in `startos/manifest/index.ts`.
 
-## A package-only change
+## Applying the bump
 
-Keep the upstream version and bump the revision after the colon (`3.15.0:1` → `3.15.0:2`), following
-the same migration rule as above.
+1. Read the upstream release notes for changes to environment variables, ports, folders, the health
+   endpoint, or the account database (`downtify_auth.db`, table `users`, column `default_password`).
+2. Resolve the multi-arch **index** digest for the new tag. A single-architecture manifest digest does not
+   select the other architecture. Either of these prints the index digest:
 
-## Keeping the SDK current
+   ```bash
+   docker buildx imagetools inspect ghcr.io/henriquesebastiao/downtify:<version>
+   ```
 
-Compare `npm view @start9labs/start-sdk version` with `package.json` and read the SDK's `CHANGELOG.md`
-before bumping.
+   The top `Digest:` line is the index. The platform list under it must include `linux/amd64` and
+   `linux/arm64`. Do not copy a digest from one of those platform rows.
 
-## Building and sideloading
+   ```bash
+   TOKEN=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:henriquesebastiao/downtify:pull" | jq -r .token)
+   curl -fsSI \
+     -H "Authorization: Bearer $TOKEN" \
+     -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+     "https://ghcr.io/v2/henriquesebastiao/downtify/manifests/<version>" \
+     | awk 'BEGIN{IGNORECASE=1} /^docker-content-digest:/ {print $2}'
+   ```
 
-Every pull request and push to `main` builds both architectures in GitHub Actions; download the `.s9pk`
-files from the run's artifacts. To build locally you need Docker, Node 22 and `start-cli`:
-`npm ci && make` produces `downtify_x86_64.s9pk` and `downtify_aarch64.s9pk`.
+   `Docker-Content-Digest` on that response is the same index digest. Fetch the body and confirm the
+   manifest list contains `amd64` and `arm64`.
+3. Set `dockerTag` to `ghcr.io/henriquesebastiao/downtify:<version>@sha256:<index-digest>`. Move the tag
+   and the digest together. A re-published tag cannot change what the package installs while the digest
+   stays pinned.
 
-Install with StartOS → **Sideload**, using the file for your server (`aarch64` for ARM, `x86_64` for
-Intel/AMD), or `make install` to build and install over the LAN.
+The package version in `startos/versions/` is a separate edit. That recipe is the Versions page of the
+packaging guide, not this file.

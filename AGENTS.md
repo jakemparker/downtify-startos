@@ -1,24 +1,9 @@
-# Agent notes for downtify-startos
+# downtify-startos
 
-This repo is a StartOS 0.4.x package that wraps the upstream Downtify image
-(`ghcr.io/henriquesebastiao/downtify`) without changes. Follow Start9's packaging guide,
-https://docs.start9.com/packaging/, for structure and conventions.
+StartOS package for the upstream Downtify image. Packaging rules live in the StartOS packaging guide.
+This file is only the changes that look like mistakes and are not.
 
-## Layout
-
-- `startos/manifest/` — package id, image tag, volumes (`main`, `music`, `startos`), descriptions.
-- `startos/main.ts` — the Downtify daemon, its environment and the `/api/health` check.
-- `startos/actions/` — **Set Admin Password** and **Music Folder**.
-- `startos/init/` — seeds the store and creates the first-run tasks.
-- `startos/fileModels/store.json.ts` — the package's own settings, on the `startos` volume, which no
-  subcontainer mounts.
-- `startos/versions/` — ExVer version (`<upstream>:<revision>`), release notes and migrations.
-- `startos/backups.ts` — backs up `main` (minus caches), `music` and `startos`.
-
-## Rules
-
-- Never commit to `main`; work on a branch and open a PR.
-- Every user-facing string goes through `i18n()`.
-- Use `z.looseObject` with `.catch()` on every key in file models; prefer `merge()` over `write()`.
-- Updating Downtify: see [UPDATING.md](UPDATING.md).
-- Before a PR: `npm run check` and `make` must pass.
+- Pin `images.downtify.source.dockerTag` to the multi-arch index digest, tag and digest together. The steps are in [UPDATING.md](UPDATING.md). Do not copy Downtify's source into this repo.
+- Do not store whether the admin password is set. The critical task reads `users.default_password` in `downtify_auth.db`. A flag in `store.json` stays set across a restore that brings the published default password back.
+- Do not tighten the daemon `umask`. `0000` is what lets Nextcloud and Jellyfin, running as other users, manage files on a shared volume. There is no shared group that would make `0002` work, and a sticky bit would stop Nextcloud deleting those files.
+- Before a PR: `npm run check` and `make`. Packing needs start-cli 3.0.0 or newer, because the shared-volume opt-in fails that check on an older CLI.
