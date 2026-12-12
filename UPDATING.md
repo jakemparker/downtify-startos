@@ -4,8 +4,11 @@
 
 1. Read the upstream release notes at https://github.com/henriquesebastiao/downtify/releases for
    changes to environment variables, ports, folders or the health endpoint.
-2. Change the image tag in `startos/manifest/index.ts` (`ghcr.io/henriquesebastiao/downtify:<version>`).
-   The image is pinned by exact upstream version tag.
+2. Change the image in `startos/manifest/index.ts` to
+   `ghcr.io/henriquesebastiao/downtify:<version>@sha256:<digest>`. Get the digest of the multi-arch
+   index (not a single-arch manifest) with
+   `docker buildx imagetools inspect ghcr.io/henriquesebastiao/downtify:<version>` (the top `Digest:`
+   line). Pinning the digest means a re-pushed tag can't change what the package installs.
 3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes` that
    link to the upstream notes.
    - If the outgoing version has a migration, first copy it to `startos/versions/v<version>.ts`, rename
@@ -24,3 +27,12 @@ the same migration rule as above.
 
 Compare `npm view @start9labs/start-sdk version` with `package.json` and read the SDK's `CHANGELOG.md`
 before bumping.
+
+## Building and sideloading
+
+Every pull request and push to `main` builds both architectures in GitHub Actions; download the `.s9pk`
+files from the run's artifacts. To build locally you need Docker, Node 22 and `start-cli`:
+`npm ci && make` produces `downtify_x86_64.s9pk` and `downtify_aarch64.s9pk`.
+
+Install with StartOS → **Sideload**, using the file for your server (`aarch64` for ARM, `x86_64` for
+Intel/AMD), or `make install` to build and install over the LAN.

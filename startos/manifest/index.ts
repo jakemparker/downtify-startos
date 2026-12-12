@@ -17,8 +17,12 @@ export const manifest = setupManifest({
   sharedVolumes: true,
   images: {
     downtify: {
-      // Upstream's multi-arch image. Bump together with versions/current.ts.
-      source: { dockerTag: 'ghcr.io/henriquesebastiao/downtify:3.15.0' },
+      // Upstream's multi-arch image, pinned to the exact build by digest.
+      // Bump tag and digest together with versions/current.ts (see UPDATING.md).
+      source: {
+        dockerTag:
+          'ghcr.io/henriquesebastiao/downtify:3.15.0@sha256:ee4dabdf9cec3b99342f6b222bbb5b94c65ace723f080df8f5a7c92c46b03b52',
+      },
       arch: ['x86_64', 'aarch64'],
     },
   },

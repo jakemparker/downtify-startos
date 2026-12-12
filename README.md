@@ -1,38 +1,170 @@
-# Downtify for StartOS
+<p align="center"><img src="icon.svg" alt="Downtify Logo" width="21%" /></p>
 
-A [StartOS](https://start9.com) package for [Downtify](https://github.com/henriquesebastiao/downtify), a self-hosted music downloader and player. It wraps the official `ghcr.io/henriquesebastiao/downtify` image without changes.
+# Downtify on StartOS
 
-User-facing instructions are in [instructions.md](instructions.md).
+> Everything not listed in this document should behave the same as upstream Downtify. If a feature, setting or
+> behavior is not mentioned here, the upstream documentation applies.
 
-## How the package works
+[Downtify](https://github.com/henriquesebastiao/downtify) is a self-hosted music downloader and player. This
+package runs the official upstream image without modification and adds StartOS storage, a generated admin
+password and optional shared-volume music storage.
+
+---
+
+## Table of Contents
+
+- [Image and Container Runtime](#image-and-container-runtime)
+- [Volume and Data Layout](#volume-and-data-layout)
+- [File Models](#file-models)
+- [Dependencies](#dependencies)
+- [Network Access and Interfaces](#network-access-and-interfaces)
+- [Installation and First-Run Flow](#installation-and-first-run-flow)
+- [Actions](#actions)
+- [Tasks](#tasks)
+- [Health Checks](#health-checks)
+- [Backups and Restore](#backups-and-restore)
+- [Limitations and Differences](#limitations-and-differences)
+- [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
+
+## Image and Container Runtime
+
+The package uses the upstream multi-architecture image, pinned by digest, with no custom build.
 
 | | |
 |---|---|
-| Image | `ghcr.io/henriquesebastiao/downtify:<version>`, x86_64 and aarch64 |
-| Volumes | `main` → `/data` (database, settings, caches); `music` → `/downloads` (built-in music folder); `startos` → the package's own `store.json`, not mounted into Downtify |
-| Shared volumes | `sharedVolumes: true`. The volume chosen in **Music Folder** is mounted read/write at `/mnt/volumes/<name>` and `DOWNLOAD_DIR` is set to a folder inside it. |
-| Interface | `ui`, HTTP on 8000 |
-| Health | `GET /api/health` |
-| Actions | **Set Admin Password** (stopped only; runs Downtify's own account code), **Music Folder** |
-| Tasks | Set Admin Password (critical, until done); Music Folder (important, on install) |
-| Backups | `music`, `startos` and `main`, excluding `stream_cache`, `transcode_cache`, `ytdlp/in-progress`, `logs` |
+| Image | `ghcr.io/henriquesebastiao/downtify` (upstream, unmodified) |
+| Architectures | x86_64, aarch64 |
+| Entrypoint | Upstream's `./entrypoint.sh`, run from `/downtify` under `sh -c` with `umask 0000`. Upstream's `tini` is not used; StartOS supervises the process. |
+| Subcontainers | `downtify-sub` (the service, and the `music-folder` oneshot that creates the download folder before start); `set-admin-password` (temporary, only while that action runs) |
 
-Environment set by the package: `DOWNLOAD_DIR`, `DATABASE_DIR=/data`, `DOWNTIFY_PORT=8000` (locks the port), `DOWNTIFY_HEALTHCHECK=0`, `DOWNTIFY_DISCOVERY=false`. Processes run with `umask 0000` so Nextcloud (`www-data`) and Jellyfin can use the files Downtify writes to a shared volume.
+## Volume and Data Layout
 
-## Building
+Downtify's data and the built-in music folder are separate volumes; the package's own state sits on a third
+volume that Downtify never sees.
 
-Pushes and pull requests build both architectures in GitHub Actions with Start9's shared workflow; download the `.s9pk` from the run's artifacts. Locally, with Docker, Node 22, squashfs and `start-cli` installed:
+| Volume | Mount point | Contents |
+|---|---|---|
+| `main` | `/data` | Downtify's SQLite database, settings, caches and logs |
+| `music` | `/downloads` | Built-in music folder, used until a shared volume is chosen |
+| `startos` | not mounted | `store.json`: chosen music location and whether the admin password has been set |
 
-```bash
-npm ci
-make            # downtify_x86_64.s9pk and downtify_aarch64.s9pk
-make install    # build for and install on the server in START_HOSTNAME
+With a shared volume chosen, it is mounted read/write at `/mnt/volumes/<volume name>` and downloads go to a
+folder inside it. The database is SQLite; upstream's optional PostgreSQL is not used.
+
+## File Models
+
+The package writes one file of its own and none of Downtify's config files.
+
+- `store.json` on the `startos` volume. Seeded with defaults on every init without overwriting saved values.
+  Rewritten by the **Music Folder** and **Set Admin Password** actions. Hand edits survive, and invalid values
+  fall back to defaults.
+
+## Dependencies
+
+Downtify needs no other StartOS service.
+
+None.
+
+## Network Access and Interfaces
+
+Downtify serves one web interface, which also serves the phone apps.
+
+| Interface id | Type | Port | Protocol | Purpose |
+|---|---|---|---|---|
+| `ui` | ui | 8000 | HTTP | Web app and the API the Downtify phone apps use |
+
+The port is fixed (`DOWNTIFY_PORT=8000`), so the port field in Downtify's Settings has no effect. Outbound
+downloads (Spotify metadata, YouTube Music, Deezer, SoundCloud) go out over the server's normal connection,
+not Tor.
+
+## Installation and First-Run Flow
+
+Setup differs from upstream in one way: the default `admin` / `downtify` login is never live.
+
+1. On install, StartOS raises the critical **Set Admin Password** task. Downtify cannot start until it is done.
+2. StartOS also suggests **Music Folder**. Skipping it keeps music in built-in storage.
+3. Start Downtify and sign in with the generated password.
+
+## Actions
+
+Two actions are user-facing; there are no hidden actions.
+
+- **Set Admin Password** — run on first install, or when locked out. Only while Downtify is stopped. Sets a
+  random 22-character password on the account named `admin`, recreating it as an admin if it was renamed or
+  deleted, and signs it out of every browser; paired phone apps stay paired. Safe to repeat. Shows the
+  username and password once.
+- **Music Folder** — choose built-in storage or a granted shared volume, and a folder inside it. Runs in any
+  state; Downtify restarts if running. Music already downloaded is not moved. Safe to repeat. Shows the path
+  to use in Jellyfin.
+
+## Tasks
+
+The package raises two tasks.
+
+| Task | Severity | Raised when | Cleared by |
+|---|---|---|---|
+| Set Admin Password | critical | Any init while the store says no password has been set | Running the action |
+| Music Folder | important | Install | Running the action |
+
+## Health Checks
+
+StartOS checks one thing: the web interface.
+
+- **Web Interface** — HTTP `GET http://localhost:8000/api/health`. Failing means Downtify is still starting or
+  has crashed; the service log shows which. Upstream's Docker health check is turned off
+  (`DOWNTIFY_HEALTHCHECK=0`).
+
+## Backups and Restore
+
+Backups use `ofVolumes` for `music` and `startos`, and a sync of `main` with exclusions.
+
+- `main` excludes `stream_cache`, `transcode_cache`, `ytdlp/in-progress` and `logs`, which are rebuilt or
+  restarted on demand.
+- A chosen shared volume is not part of Downtify's backup; StartOS backs shared volumes up separately.
+- A restored instance needs nothing extra: the admin password and music location come back with the store.
+
+## Limitations and Differences
+
+1. Local-network discovery (mDNS) is off (`DOWNTIFY_DISCOVERY=false`); it can't leave the StartOS container
+   network. Phone apps connect with the address StartOS shows.
+2. Files are written with `umask 0000` so Nextcloud (`www-data`) and Jellyfin can read, move and delete music
+   on a shared volume. Any service granted the volume can change those files.
+3. The listening port cannot be changed.
+4. Starting fails with a clear message if the chosen shared volume is no longer granted, is read-only, or is
+   unavailable.
+
+---
+
+## Quick Reference for AI Consumers
+
+```yaml
+package_id: downtify
+image: ghcr.io/henriquesebastiao/downtify # pinned by digest, never a bare tag
+architectures: [x86_64, aarch64]
+subcontainers: [downtify-sub, set-admin-password]
+volumes:
+  main: /data
+  music: /downloads
+  startos: not mounted (store.json)
+  shared: /mnt/volumes/<volume name> (optional, read/write)
+file_models:
+  - startos/store.json
+startos_managed_env_vars:
+  - DOWNLOAD_DIR
+  - DATABASE_DIR
+  - DOWNTIFY_PORT
+  - DOWNTIFY_HEALTHCHECK
+  - DOWNTIFY_DISCOVERY
+dependencies: none
+interfaces:
+  - id: ui
+    type: ui
+    port: 8000
+    protocol: http
+actions: [set-admin-password, music-folder]
+tasks:
+  - set-admin-password: critical
+  - music-folder: important (install only)
+health_checks:
+  - web-interface: GET /api/health
 ```
-
-## Updating Downtify
-
-See [UPDATING.md](UPDATING.md).
-
-## Install
-
-StartOS → **Sideload** → upload the `.s9pk` that matches your server (`aarch64` for ARM, `x86_64` for Intel/AMD).
