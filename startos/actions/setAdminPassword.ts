@@ -9,18 +9,26 @@ export const setAdminPassword = sdk.Action.withoutInput(
   'set-admin-password',
 
   // metadata
-  async ({ effects }) => ({
-    name: i18n('Set Admin Password'),
-    description: i18n(
-      'Give the Downtify account named admin a new random password and show it, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.',
-    ),
-    warning: i18n(
-      'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.',
-    ),
-    allowedStatuses: 'only-stopped',
-    group: null,
-    visibility: 'enabled',
-  }),
+  async ({ effects }) => {
+    // No warning on first setup: there is no password yet to replace.
+    const passwordSet = await storeJson
+      .read((s) => s.adminPasswordSet)
+      .const(effects)
+    return {
+      name: i18n('Set Admin Password'),
+      description: i18n(
+        'Give the Downtify account named admin a new random password and show it, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.',
+      ),
+      warning: passwordSet
+        ? i18n(
+            'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.',
+          )
+        : null,
+      allowedStatuses: 'only-stopped',
+      group: null,
+      visibility: 'enabled',
+    }
+  },
 
   // the execution function
   async ({ effects }) => {

@@ -4,8 +4,11 @@
 
 1. Read the upstream release notes at https://github.com/henriquesebastiao/downtify/releases for
    changes to environment variables, ports, folders or the health endpoint.
-2. Change the image tag in `startos/manifest/index.ts` (`ghcr.io/henriquesebastiao/downtify:<version>`).
-   The image is pinned by exact upstream version tag.
+2. Change the image in `startos/manifest/index.ts` to
+   `ghcr.io/henriquesebastiao/downtify:<version>@sha256:<digest>`. Get the digest of the multi-arch
+   index (not a single-arch manifest) with
+   `docker buildx imagetools inspect ghcr.io/henriquesebastiao/downtify:<version>` (the top `Digest:`
+   line). Pinning the digest means a re-pushed tag can't change what the package installs.
 3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes` that
    link to the upstream notes.
    - If the outgoing version has a migration, first copy it to `startos/versions/v<version>.ts`, rename
