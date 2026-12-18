@@ -1,23 +1,32 @@
 import { musicFolder } from '../actions/musicFolder'
-import { setAdminPassword } from '../actions/setAdminPassword'
-import { storeJson } from '../fileModels/store.json'
+import {
+  readAdminPasswordState,
+  setAdminPassword,
+  setAdminPasswordTaskId,
+} from '../actions/setAdminPassword'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 
 export const tasks = sdk.setupOnInit(async (effects, kind) => {
-  // Never leave Downtify's default admin/downtify login live: the service
-  // can't start until a random password has been set.
-  const passwordSet = await storeJson.read((s) => s.adminPasswordSet).once()
-  if (!passwordSet) {
+  // Never leave Downtify's published admin/downtify login live. The signal
+  // is users.default_password in downtify_auth.db — what Downtify reads —
+  // not a flag in store.json, which a restore can leave disagreeing with
+  // the database. Clearing when a real password is already there lets a
+  // migrated or restored install start; raising when it is not keeps the
+  // default account closed.
+  const password = await readAdminPasswordState(effects)
+  if (password.needsTask) {
     await sdk.action.createOwnTask(effects, setAdminPassword, 'critical', {
       reason: i18n('Set a password for the Downtify admin account'),
     })
+  } else {
+    await sdk.action.clearTask(effects, setAdminPasswordTaskId)
   }
 
   if (kind === 'install') {
     await sdk.action.createOwnTask(effects, musicFolder, 'important', {
       reason: i18n(
-        'Choose where Downtify saves music. Pick a shared volume to use it in Nextcloud and Jellyfin.',
+        'A shared volume named Media, granted read/write, receives new music in its Music folder. Run this to confirm that, or to choose another location.',
       ),
     })
   }

@@ -4,7 +4,9 @@ import { sdk } from '../sdk'
 import {
   defaultSubfolder,
   isRelativePath,
+  preferredVolumeName,
   relativePathRegex,
+  resolveMusicTarget,
   sharedVolumePath,
 } from '../utils'
 
@@ -28,7 +30,11 @@ export const inputSpec = InputSpec.of({
     return {
       name: i18n('Music Location'),
       description: i18n(
-        'Where Downtify saves music. To share it with Nextcloud and Jellyfin, create a shared volume in System > Shared Volumes, grant it to Downtify read/write, then choose it here. Shared volumes appear in every service at /mnt/volumes/<volume name>.',
+        'Where Downtify saves music. A shared volume named ${media}, granted read/write, is used automatically and downloads go in its Music folder (${path}). Every service sees a shared volume at /mnt/volumes/<volume name>.',
+        {
+          media: preferredVolumeName,
+          path: `${sharedVolumePath(preferredVolumeName)}/${defaultSubfolder}`,
+        },
       ),
       default: BUILTIN,
       values,
@@ -78,9 +84,11 @@ export const musicFolder = sdk.Action.withInput(
   // pre-fill the form
   async ({ effects }) => {
     const music = await storeJson.read((s) => s.music).once()
+    const granted = await sdk.getSharedVolumes(effects).once()
+    const target = resolveMusicTarget(music, granted)
     return {
-      location: music?.volumeId ?? BUILTIN,
-      subfolder: music?.subfolder ?? defaultSubfolder,
+      location: target.volumeId ?? BUILTIN,
+      subfolder: target.subfolder,
     }
   },
 
@@ -96,7 +104,9 @@ export const musicFolder = sdk.Action.withInput(
     }
 
     if (input.location === BUILTIN) {
-      await storeJson.merge(effects, { music: { volumeId: null, subfolder } })
+      await storeJson.merge(effects, {
+        music: { volumeId: null, subfolder, chosen: true },
+      })
       return null
     }
 
@@ -117,7 +127,7 @@ export const musicFolder = sdk.Action.withInput(
     }
 
     await storeJson.merge(effects, {
-      music: { volumeId: volume.id, subfolder },
+      music: { volumeId: volume.id, subfolder, chosen: true },
     })
 
     return {

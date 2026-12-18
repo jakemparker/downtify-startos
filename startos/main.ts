@@ -2,13 +2,21 @@ import { posix } from 'path'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
-import { builtinMusicPath, dataPath, sharedVolumePath, uiPort } from './utils'
+import {
+  builtinMusicPath,
+  dataPath,
+  preferredVolumeName,
+  resolveMusicTarget,
+  sharedVolumePath,
+  uiPort,
+} from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting Downtify'))
 
   const music = await storeJson.read((s) => s.music).const(effects)
   const granted = await sdk.getSharedVolumes(effects).const()
+  const target = resolveMusicTarget(music, granted)
 
   const subcontainer = sdk.SubContainer.of(
     effects,
@@ -33,8 +41,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // chosen shared volume. A chosen volume that can't be mounted stops the
   // start rather than letting downloads land somewhere nobody else can see.
   let downloadDir = builtinMusicPath
-  if (music?.volumeId) {
-    const volume = granted.find((v) => v.id === music.volumeId)
+  if (target.volumeId) {
+    const volume = granted.find((v) => v.id === target.volumeId)
     if (!volume) {
       throw new Error(
         i18n(
@@ -50,6 +58,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
         ),
       )
     }
+    if (target.automaticMedia) {
+      console.info(
+        i18n(
+          'Saving music to the shared volume "${name}" because it is granted read/write and Music Folder has not been saved yet.',
+          { name: preferredVolumeName },
+        ),
+      )
+    }
+    // Name, not id: see sharedVolumePath. Jellyfin mounts Media at
+    // /mnt/volumes/Media, and this directory is not on a package volume.
     const mountpoint = sharedVolumePath(volume.name)
     const result = await subcontainer.tryMountSharedVolume({
       id: volume.id,
@@ -65,15 +83,15 @@ export const main = sdk.setupMain(async ({ effects }) => {
         ),
       )
     }
-    downloadDir = posix.join(mountpoint, music.subfolder)
+    downloadDir = posix.join(mountpoint, target.subfolder)
   }
 
   return sdk.Daemons.of(effects)
     .addOneshot('music-folder', {
       subcontainer,
       exec: {
-        // Creates the download folder, open to the other services the volume
-        // is shared with (Nextcloud runs as www-data, not Downtify's user).
+        // Creates the download folder with the same umask as the daemon
+        // (see the primary daemon below).
         command: ['sh', '-c', 'umask 0000 && mkdir -p "$1"', 'sh', downloadDir],
       },
       requires: [],
@@ -81,9 +99,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer,
       exec: {
-        // Upstream's entrypoint, minus tini (StartOS supervises the process),
-        // with a umask that lets Nextcloud and Jellyfin read, and Nextcloud
-        // move or delete, what Downtify downloads.
+        // Upstream's entrypoint, minus tini (StartOS supervises the process).
+        // umask 0000 is deliberate. Shared-volume files keep the uid of the
+        // service that wrote them, and StartOS does not put Downtify,
+        // Nextcloud (www-data) and Jellyfin in one group, so a group umask
+        // (0002) still leaves those files unreadable or undeletable by the
+        // other two. Deleting or moving a file needs write permission on
+        // the directory, so the directory must be world-writable; a sticky
+        // bit would stop Nextcloud from deleting what Downtify wrote.
+        // 0000 yields mode 0666 files and 0777 directories, which is also
+        // what a CIFS shared volume already presents (and CIFS ignores
+        // mode changes). The image's default UMASK is 022; entrypoint.sh
+        // does not apply it, and we set the variable too so a later
+        // entrypoint that starts honoring it does not tighten the mask.
         command: [
           'sh',
           '-c',
@@ -92,6 +120,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         env: {
           DOWNLOAD_DIR: downloadDir,
           DATABASE_DIR: dataPath,
+          UMASK: '000',
           // Locks the port: changing it in Downtify's Settings would break
           // the StartOS interface.
           DOWNTIFY_PORT: String(uiPort),

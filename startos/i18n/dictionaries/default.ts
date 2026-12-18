@@ -5,7 +5,7 @@ const dict = {
   'Shared volume "${name}" (read-only: grant read/write first)': 1,
   'Shared volume "${name}"': 2,
   'Music Location': 3,
-  'Where Downtify saves music. To share it with Nextcloud and Jellyfin, create a shared volume in System > Shared Volumes, grant it to Downtify read/write, then choose it here. Shared volumes appear in every service at /mnt/volumes/<volume name>.': 4,
+  'Where Downtify saves music. A shared volume named ${media}, granted read/write, is used automatically and downloads go in its Music folder (${path}). Every service sees a shared volume at /mnt/volumes/<volume name>.': 4,
   'Folder Inside the Shared Volume': 5,
   'Downtify downloads into this folder of the shared volume, creating it if needed. Ignored for built-in storage.': 6,
   'Must be a relative path, such as Music, with no leading / and no .. segments': 7,
@@ -24,7 +24,7 @@ const dict = {
   Username: 20,
   Password: 21,
   'Set a password for the Downtify admin account': 22,
-  'Choose where Downtify saves music. Pick a shared volume to use it in Nextcloud and Jellyfin.': 23,
+  'A shared volume named Media, granted read/write, receives new music in its Music folder. Run this to confirm that, or to choose another location.': 23,
   'Web UI': 24,
   'The Downtify web app: download, browse and play music': 25,
   'Starting Downtify': 26,
@@ -33,6 +33,8 @@ const dict = {
   'Web Interface': 29,
   'The web interface is ready': 30,
   'The web interface is not ready': 31,
+  'Saving music to the shared volume "${name}" because it is granted read/write and Music Folder has not been saved yet.': 32,
+  "Could not read Downtify's account database (${detail}). Set Admin Password stays required until that database can be read.": 33,
 } as const
 
 /**
