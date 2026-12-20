@@ -1,0 +1,198 @@
+name: Upstream Check
+
+# Once a day, look for a new Downtify release. When there is one, push a branch
+# that pins the matching GHCR multi-arch digest and sets the package version to
+# '<release>:0', typecheck it, start the Build workflow, and open a pull request
+# for review. Nothing merges or releases by itself.
+#
+# A push or pull request created with GITHUB_TOKEN does not start other
+# workflows, including Build's pull_request trigger. This workflow therefore
+# runs `npm run check` itself and starts Build with workflow_dispatch on the
+# new branch. After a human pushes to that branch, Build's pull_request trigger
+# runs as usual. Merging to main lets Tag and Release publish the new version.
+
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upstream-check
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: henriquesebastiao/downtify
+  IMAGE: ghcr.io/henriquesebastiao/downtify
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the update branch
+      pull-requests: write # open the pull request
+      issues: write # fall back to an issue when Actions may not open pull requests
+      actions: write # start Build on the new branch
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Find the latest Downtify release
+        id: latest
+        run: |
+          set -euo pipefail
+          TAG=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          # Only a plain X.Y.Z goes any further: it ends up in branch names, the image tag and the version.
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected release tag '$TAG'"; exit 1; }
+          VERSION="$TAG"
+          PINNED=$(sed -n "s/^[[:space:]]*'ghcr\\.io\\/henriquesebastiao\\/downtify:\\([0-9][0-9.]*\\)@sha256:[0-9a-f]\\{64\\}',$/\\1/p" startos/manifest/index.ts)
+          PINNED_DIGEST=$(sed -n "s/^[[:space:]]*'ghcr\\.io\\/henriquesebastiao\\/downtify:[0-9][0-9.]*@\\(sha256:[0-9a-f]\\{64\\}\\)',$/\\1/p" startos/manifest/index.ts)
+          CURRENT=$(sed -n "s/^  version: '\\([^:]*\\):[0-9]*',$/\\1/p" startos/versions/current.ts)
+          CURRENT_FULL=$(sed -n "s/^  version: '\\([^']*\\)',$/\\1/p" startos/versions/current.ts)
+          [ -n "$PINNED" ] && [ -n "$PINNED_DIGEST" ] && [ -n "$CURRENT" ] && [ -n "$CURRENT_FULL" ] \
+            || { echo "::error::Could not read the image pin or the package version"; exit 1; }
+          BRANCH="upstream-$VERSION"
+          echo "Latest $TAG; pinned $PINNED@$PINNED_DIGEST (package $CURRENT_FULL)"
+          SKIP=false
+          if [ "$VERSION" = "$CURRENT" ] || [ "$VERSION" = "$PINNED" ]; then
+            echo "Already on $TAG."; SKIP=true
+          elif [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
+            echo "$TAG is older than the packaged $CURRENT; not going back."; SKIP=true
+          elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "Branch $BRANCH already exists; nothing to do."; SKIP=true
+          else
+            EXISTING_PR=$(gh pr list --base main --state open --json number,title,headRefName \
+              --jq --arg version "$VERSION" --arg branch "$BRANCH" \
+              '[.[] | select(.headRefName == $branch or (.title | contains($version)))] | .[0].number // empty')
+            if [ -n "$EXISTING_PR" ]; then
+              echo "Open pull request #$EXISTING_PR already covers $TAG; nothing to do."; SKIP=true
+            fi
+          fi
+          {
+            echo "tag=$TAG"; echo "version=$VERSION"
+            echo "pinned=$PINNED"; echo "pinned_digest=$PINNED_DIGEST"
+            echo "current=$CURRENT_FULL"; echo "branch=$BRANCH"; echo "skip=$SKIP"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Resolve the multi-arch image digest
+        if: steps.latest.outputs.skip == 'false'
+        id: image
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.latest.outputs.version }}"
+          TOKEN=$(curl -fsSL "https://ghcr.io/token?service=ghcr.io&scope=repository:henriquesebastiao/downtify:pull" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+          HEADERS=$(mktemp)
+          BODY=$(mktemp)
+          curl -fsSL -D "$HEADERS" -o "$BODY" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+            "https://ghcr.io/v2/henriquesebastiao/downtify/manifests/${VERSION}"
+          DIGEST=$(tr -d '\r' < "$HEADERS" | awk -F': ' 'tolower($1)=="docker-content-digest" {print $2}')
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::GHCR did not return an index digest for $VERSION"; exit 1; }
+          python3 - "$BODY" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          media = data.get("mediaType")
+          if media not in (
+              "application/vnd.oci.image.index.v1+json",
+              "application/vnd.docker.distribution.manifest.list.v2+json",
+          ):
+              raise SystemExit(f"manifest for this tag is {media!r}, not a multi-arch index")
+          platforms = {
+              (item.get("platform") or {}).get("os") + "/" + (item.get("platform") or {}).get("architecture")
+              for item in data.get("manifests") or []
+          }
+          missing = {"linux/amd64", "linux/arm64"} - platforms
+          if missing:
+              raise SystemExit(f"index is missing {', '.join(sorted(missing))}")
+          PY
+          echo "Resolved $IMAGE:$VERSION to $DIGEST"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Apply the version bump
+        if: steps.latest.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.latest.outputs.version }}"
+          DIGEST="${{ steps.image.outputs.digest }}"
+          git switch -c "${{ steps.latest.outputs.branch }}"
+          NOTES="Updated Downtify to ${VERSION}. Full notes: https://github.com/${UPSTREAM}/releases/tag/${VERSION}"
+          python3 .github/scripts/bump-downtify.py --version "$VERSION" --digest "$DIGEST" --notes "$NOTES"
+          git diff --stat
+
+      - name: Set up Node.js
+        if: steps.latest.outputs.skip == 'false'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Typecheck the bump
+        if: steps.latest.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run check
+
+      - name: Push the update branch
+        if: steps.latest.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.latest.outputs.version }}"
+          git add startos/manifest/index.ts startos/versions
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "Update Downtify to $VERSION"
+          git push -q origin HEAD
+
+      - name: Build the branch
+        id: build
+        if: steps.latest.outputs.skip == 'false'
+        # Still open the pull request if this fails: the branch exists now, so later runs skip this release.
+        continue-on-error: true
+        # A push made with this workflow's token starts no other workflow, so start the build directly.
+        run: gh workflow run build.yml --ref "${{ steps.latest.outputs.branch }}"
+
+      - name: Open the pull request
+        if: steps.latest.outputs.skip == 'false'
+        env:
+          BUILD: ${{ steps.build.outcome }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.latest.outputs.tag }}"
+          VERSION="${{ steps.latest.outputs.version }}"
+          BRANCH="${{ steps.latest.outputs.branch }}"
+          DIGEST="${{ steps.image.outputs.digest }}"
+          if [ "$BUILD" = success ]; then
+            BUILD_LINE="Build was started on this branch with workflow_dispatch"
+          else
+            BUILD_LINE="**Build could not be started: run Build on this branch from the Actions tab**"
+          fi
+          cat > /tmp/body.md <<EOF
+          Downtify published [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG). This branch pins
+          \`ghcr.io/henriquesebastiao/downtify:$VERSION@$DIGEST\` (the multi-arch index) and sets the
+          package version to \`$VERSION:0\`.
+
+          \`npm run check\` passed on this branch. A pull request opened with \`GITHUB_TOKEN\` does not
+          trigger Build's \`pull_request\` workflow, so $BUILD_LINE. Pushing a commit to this branch
+          starts the usual pull-request build.
+
+          Before merging, follow [UPDATING.md](../blob/$BRANCH/UPDATING.md): read the upstream notes for
+          environment, port, folder or health-check changes, write real release notes, and sideload the
+          \`.s9pk\` files. After merging to \`main\`, Tag and Release publishes \`$VERSION:0\` to the
+          North Cape Registry. Nothing in this pull request merges or releases by itself.
+          EOF
+          TITLE="Update Downtify to $TAG"
+          if gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file /tmp/body.md; then
+            exit 0
+          fi
+          echo "::warning::Could not open a pull request (Settings → Actions → General → 'Allow GitHub Actions to create and approve pull requests' is off). Opening an issue instead."
+          {
+            echo "Open the pull request: https://github.com/${{ github.repository }}/compare/main...$BRANCH?expand=1"
+            echo
+            cat /tmp/body.md
+          } > /tmp/issue.md
+          gh issue create --title "$TITLE" --body-file /tmp/issue.md
