@@ -65,9 +65,10 @@ jobs:
           elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             echo "Branch $BRANCH already exists; nothing to do."; SKIP=true
           else
+            # gh's --jq takes a single expression and does not accept jq flags such as --arg.
             EXISTING_PR=$(gh pr list --base main --state open --json number,title,headRefName \
-              --jq --arg version "$VERSION" --arg branch "$BRANCH" \
-              '[.[] | select(.headRefName == $branch or (.title | contains($version)))] | .[0].number // empty')
+              | jq -r --arg version "$VERSION" --arg branch "$BRANCH" \
+                '[.[] | select(.headRefName == $branch or (.title | contains($version)))] | .[0].number // empty')
             if [ -n "$EXISTING_PR" ]; then
               echo "Open pull request #$EXISTING_PR already covers $TAG; nothing to do."; SKIP=true
             fi
