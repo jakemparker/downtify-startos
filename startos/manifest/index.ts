@@ -21,7 +21,7 @@ export const manifest = setupManifest({
       // Bump tag and digest together with versions/current.ts (see UPDATING.md).
       source: {
         dockerTag:
-          'ghcr.io/henriquesebastiao/downtify:3.15.0@sha256:ee4dabdf9cec3b99342f6b222bbb5b94c65ace723f080df8f5a7c92c46b03b52',
+          'ghcr.io/henriquesebastiao/downtify:3.16.1@sha256:f8a066b392bae83aaca2e5e99e28657a905ce8f1f3c1706df0a30173cdb10d66',
       },
       arch: ['x86_64', 'aarch64'],
     },
