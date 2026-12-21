@@ -33,4 +33,4 @@ Downtify creates files that Nextcloud and Jellyfin can read, and that Nextcloud 
 - **Port.** The port is fixed at 8000 inside StartOS. The port field in Downtify's Settings is locked.
 - **Phone apps.** Use the Web UI address StartOS shows. For the `.local` address, the phone must trust your server's root certificate.
 - **Backups.** A StartOS backup of Downtify includes its database, settings and built-in music storage, but not caches. Shared volumes are backed up separately by StartOS.
-- **Locked out?** Stop Downtify and run **Set Admin Password** again.
+- **Locked out?** Run **Set Admin Password** again. It works while Downtify is running or stopped.

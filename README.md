@@ -89,10 +89,10 @@ Setup differs from upstream in one way: the default `admin` / `downtify` login i
 
 Two actions are user-facing; there are no hidden actions.
 
-- **Set Admin Password** — run on first install, or when locked out. Only while Downtify is stopped. Sets a
-  random 22-character password on the account named `admin`, recreating it as an admin if it was renamed or
-  deleted, and signs it out of every browser; paired phone apps stay paired. Safe to repeat. Shows the
-  username and password once.
+- **Set Admin Password** — run on first install, or when locked out. Runs in any state, including while
+  StartOS shows Task Required. Sets a random 22-character password on the account named `admin`, recreating
+  it as an admin if it was renamed or deleted, and signs it out of every browser; paired phone apps stay
+  paired. Safe to repeat. Shows the username and password once.
 - **Music Folder** — choose built-in storage or a granted shared volume, and a folder inside it. Runs in any
   state; Downtify restarts if running. Music already downloaded is not moved. Safe to repeat. Shows the path
   to use in Jellyfin.
