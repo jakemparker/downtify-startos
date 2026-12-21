@@ -24,7 +24,11 @@ export const setAdminPassword = sdk.Action.withoutInput(
             'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.',
           )
         : null,
-      allowedStatuses: 'only-stopped',
+      // 'any': a critical task can leave desired=running with started=null.
+      // StartOS then shows Task Required (no Stop) and treats the service as
+      // starting, so only-stopped cannot be run. The auth DB is WAL, and
+      // upstream auth-reset is meant to run while the server is up.
+      allowedStatuses: 'any',
       group: null,
       visibility: 'enabled',
     }
