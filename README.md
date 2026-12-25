@@ -56,7 +56,8 @@ volume that Downtify never sees.
 | `startos` | not mounted | `store.json`: chosen music location and whether the admin password has been set |
 
 With a shared volume chosen, it is mounted read/write at `/mnt/volumes/<volume name>` and downloads go to a
-folder inside it. Other shared volumes granted to Downtify are not mounted. The database is SQLite; upstream's optional PostgreSQL is not used.
+folder inside it. Other shared volumes granted to Downtify are not mounted. The database is SQLite; upstream's
+optional PostgreSQL is not used.
 
 ## File Models
 

@@ -43,7 +43,7 @@ A service that asks for a full path usually finds the volume at `/mnt/volumes/<v
 ### Using music you already have
 
 - **On the same shared volume:** move it into the music folder. If it doesn't appear in Downtify's **Library**, open **Settings → Library → Fix library paths** in Downtify and select **Fix paths**.
-- **In another folder of that volume:** add the folder, such as `/mnt/volumes/Media/Old Music`, under **Settings → Library → Existing music folders** and select **Sync folders**. The files stay where they are, but Downtify can add missing lyrics and covers to them.
+- **In another folder of that volume:** add the folder, such as `/mnt/volumes/Media/Old Music`, under **Settings → Library → Existing music folders** and select **Sync folders**. The songs stay where they are, but Downtify can change them: it adds missing lyrics, covers and genres, and can move `.lrc` lyric files.
 - **In a service's own storage**, such as a personal folder in Nextcloud: it is not on the shared volume, so Downtify can't see it. Use that service to move it to the shared volume first.
 
 ## Using Downtify
