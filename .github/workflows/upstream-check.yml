@@ -184,7 +184,7 @@ jobs:
           Before merging, follow [UPDATING.md](../blob/$BRANCH/UPDATING.md): read the upstream notes for
           environment, port, folder or health-check changes, write real release notes, and sideload the
           \`.s9pk\` files. After merging to \`main\`, Tag and Release publishes \`$VERSION:0\` to the
-          North Cape Registry. Nothing in this pull request merges or releases by itself.
+          registry in the \`RELEASE_REGISTRY\` variable. Nothing in this pull request merges or releases by itself.
           EOF
           TITLE="Update Downtify to $TAG"
           if gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file /tmp/body.md; then

@@ -6,8 +6,8 @@ export const builtinMusicPath = '/downloads'
 export const defaultSubfolder = 'Music'
 export const adminUsername = 'admin'
 
-// Same path every StartOS package uses for a shared volume, so a folder is
-// /mnt/volumes/<name>/... in Downtify, Nextcloud and Jellyfin alike.
+// The usual place for a shared volume in a StartOS package, so a folder has the
+// same path here as in the other services that follow the convention.
 export const sharedVolumePath = (name: string) =>
   posix.join('/mnt/volumes', name)
 

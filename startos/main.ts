@@ -38,14 +38,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
     if (!volume) {
       throw new Error(
         i18n(
-          'The shared volume chosen for music is no longer granted to Downtify. Grant it again in System > Shared Volumes, or pick another location with the Music Folder action.',
+          'Downtify no longer has access to the shared volume chosen for music. Give it Read/write access in System > Shared Volumes, or choose another location with the Music Folder action.',
         ),
       )
     }
     if (volume.readonly) {
       throw new Error(
         i18n(
-          'The shared volume "${name}" is granted to Downtify read-only. Downtify needs read/write access to save music. Change the grant in System > Shared Volumes.',
+          'Downtify has only Read access to the shared volume "${name}" and needs Read/write access to save music. Change its access in System > Shared Volumes.',
           { name: volume.name },
         ),
       )
@@ -73,7 +73,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer,
       exec: {
         // Creates the download folder, open to the other services the volume
-        // is shared with (Nextcloud runs as www-data, not Downtify's user).
+        // is shared with, which may run as a different user than Downtify.
         command: ['sh', '-c', 'umask 0000 && mkdir -p "$1"', 'sh', downloadDir],
       },
       requires: [],
@@ -82,8 +82,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer,
       exec: {
         // Upstream's entrypoint, minus tini (StartOS supervises the process),
-        // with a umask that lets Nextcloud and Jellyfin read, and Nextcloud
-        // move or delete, what Downtify downloads.
+        // with a umask that lets the other services on a shared volume read,
+        // move or delete what Downtify downloads, as their access allows.
         command: [
           'sh',
           '-c',

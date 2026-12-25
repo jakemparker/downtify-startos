@@ -17,7 +17,7 @@ export const tasks = sdk.setupOnInit(async (effects, kind) => {
   if (kind === 'install') {
     await sdk.action.createOwnTask(effects, musicFolder, 'important', {
       reason: i18n(
-        'Choose where Downtify saves music. Pick a shared volume to use it in Nextcloud and Jellyfin.',
+        'Choose where Downtify saves music: its built-in storage, or a shared volume that other services can use too',
       ),
     })
   }

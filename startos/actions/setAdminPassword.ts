@@ -17,11 +17,11 @@ export const setAdminPassword = sdk.Action.withoutInput(
     return {
       name: i18n('Set Admin Password'),
       description: i18n(
-        'Give the Downtify account named admin a new random password and show it, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.',
+        'Give the Downtify account named admin a new random password and show it once, creating that account if it was renamed or deleted. Use this on first install, and any time you are locked out.',
       ),
       warning: passwordSet
         ? i18n(
-            'This replaces the admin password and signs the admin out of every browser. Paired phone apps stay paired.',
+            'This replaces the admin password and signs the admin out of every browser. Paired apps stay paired.',
           )
         : null,
       // 'any': a critical task can leave desired=running with started=null.
@@ -65,7 +65,7 @@ export const setAdminPassword = sdk.Action.withoutInput(
       version: '1',
       title: i18n('Admin Password Set'),
       message: i18n(
-        'Sign in to Downtify with these credentials and save them in a password manager. You can change the password later in Settings > General.',
+        'Use these credentials to sign in to Downtify. Save the password now: it is not shown again. You can change it later in Downtify under Settings > General.',
       ),
       result: {
         type: 'group',

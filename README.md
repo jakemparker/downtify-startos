@@ -3,11 +3,18 @@
 # Downtify on StartOS
 
 > Everything not listed in this document should behave the same as upstream Downtify. If a feature, setting or
-> behavior is not mentioned here, the upstream documentation applies.
+> behavior is not mentioned here, the upstream documentation is accurate and fully applicable — see the
+> Documentation section of `instructions.md` for links.
 
-[Downtify](https://github.com/henriquesebastiao/downtify) is a self-hosted music downloader and player. This
-package runs the official upstream image without modification and adds StartOS storage, a generated admin
-password and optional shared-volume music storage.
+[Downtify](https://github.com/henriquesebastiao/downtify) is a self-hosted music downloader with a full player
+built in. It reads what a Spotify, YouTube Music, Deezer or SoundCloud link points to, gets the audio from
+YouTube Music (never from Spotify), with other sources as a fallback or opt-in, and saves tagged files to a
+library. The web player has synced lyrics, playlists and podcasts, and mobile and Subsonic apps can connect to
+it. This package runs the upstream image without modification and adds a generated admin password and a choice
+of where music is stored: a volume of its own, or a StartOS shared volume that other services can use too.
+
+- **Upstream repo:** <https://github.com/henriquesebastiao/downtify>
+- **Wrapper repo:** <https://github.com/jakemparker/downtify-startos>
 
 ---
 
@@ -49,7 +56,8 @@ volume that Downtify never sees.
 | `startos` | not mounted | `store.json`: chosen music location and whether the admin password has been set |
 
 With a shared volume chosen, it is mounted read/write at `/mnt/volumes/<volume name>` and downloads go to a
-folder inside it. The database is SQLite; upstream's optional PostgreSQL is not used.
+folder inside it. Other shared volumes granted to Downtify are not mounted. The database is SQLite; upstream's
+optional PostgreSQL is not used.
 
 ## File Models
 
@@ -67,14 +75,14 @@ None.
 
 ## Network Access and Interfaces
 
-Downtify serves one web interface, which also serves the phone apps.
+Downtify serves one web interface, which phone and Subsonic apps also use.
 
 | Interface id | Type | Port | Protocol | Purpose |
 |---|---|---|---|---|
-| `ui` | ui | 8000 | HTTP | Web app and the API the Downtify phone apps use |
+| `ui` | ui | 8000 | HTTP | Web app, the API the Downtify phone apps use, and the Subsonic API |
 
 The port is fixed (`DOWNTIFY_PORT=8000`), so the port field in Downtify's Settings has no effect. Outbound
-downloads (Spotify metadata, YouTube Music, Deezer, SoundCloud) go out over the server's normal connection,
+requests (Spotify metadata, YouTube Music, Deezer, SoundCloud) go out over the server's normal connection,
 not Tor.
 
 ## Installation and First-Run Flow
@@ -91,11 +99,11 @@ Two actions are user-facing; there are no hidden actions.
 
 - **Set Admin Password** — run on first install, or when locked out. Runs in any state, including while
   StartOS shows Task Required. Sets a random 22-character password on the account named `admin`, recreating
-  it as an admin if it was renamed or deleted, and signs it out of every browser; paired phone apps stay
+  it as an admin if it was renamed or deleted, and signs it out of every browser; paired apps stay
   paired. Safe to repeat. Shows the username and password once.
 - **Music Folder** — choose built-in storage or a granted shared volume, and a folder inside it. Runs in any
-  state; Downtify restarts if running. Music already downloaded is not moved. Safe to repeat. Shows the path
-  to use in Jellyfin.
+  state; Downtify restarts if running. Music already downloaded is not moved. Safe to repeat. For a
+  shared volume, shows the full path music is saved to, for services that ask for one.
 
 ## Tasks
 
@@ -121,17 +129,21 @@ Backups use `ofVolumes` for `music` and `startos`, and a sync of `main` with exc
 - `main` excludes `stream_cache`, `transcode_cache`, `ytdlp/in-progress` and `logs`, which are rebuilt or
   restarted on demand.
 - A chosen shared volume is not part of Downtify's backup; StartOS backs shared volumes up separately.
-- A restored instance needs nothing extra: the admin password and music location come back with the store.
+- The admin password and music location come back with the store, so a restored instance needs nothing extra
+  while the chosen shared volume is still there and granted. A shared volume that was itself restored is a new
+  volume with a new id and no grants: grant it and choose it again with **Music Folder**.
 
 ## Limitations and Differences
 
 1. Local-network discovery (mDNS) is off (`DOWNTIFY_DISCOVERY=false`); it can't leave the StartOS container
    network. Phone apps connect with the address StartOS shows.
-2. Files are written with `umask 0000` so Nextcloud (`www-data`) and Jellyfin can read, move and delete music
-   on a shared volume. Any service granted the volume can change those files.
+2. Files are written with `umask 0000` so that services running as a different user can read, move and delete
+   music on a shared volume. Any service granted the volume read/write can change those files.
 3. The listening port cannot be changed.
 4. Starting fails with a clear message if the chosen shared volume is no longer granted, is read-only, or is
    unavailable.
+5. Features upstream turns on only through environment variables are not available: OpenID Connect sign-in,
+   PostgreSQL, the music trash and turning accounts off.
 
 ---
 
@@ -146,7 +158,7 @@ volumes:
   main: /data
   music: /downloads
   startos: not mounted (store.json)
-  shared: /mnt/volumes/<volume name> (optional, read/write)
+  shared: /mnt/volumes/<volume name> (optional, the chosen one, read/write)
 file_models:
   - startos/store.json
 startos_managed_env_vars:
