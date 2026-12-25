@@ -10,7 +10,9 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const ui = sdk.createInterface(effects, {
     name: i18n('Web UI'),
     id: 'ui',
-    description: i18n('The Downtify web app: download, browse and play music'),
+    description: i18n(
+      'The Downtify web interface: download, organize and play music and podcasts. Phone and Subsonic apps connect here too.',
+    ),
     type: 'ui',
     masked: false,
     schemeOverride: null,

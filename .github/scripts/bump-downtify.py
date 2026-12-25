@@ -28,6 +28,9 @@ CURRENT_VERSION_RE = re.compile(r"^  version: '([^']+)',$", re.M)
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 UPSTREAM_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 EXVER_RE = re.compile(r"^([0-9]+\.[0-9]+\.[0-9]+):([0-9]+)$")
+LANGUAGES = ("en_US", "es_ES", "de_DE", "pl_PL", "fr_FR")
+# Prettier switches a string to double quotes when it contains an apostrophe.
+STRING_RE = r"""(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")"""
 
 
 def die(message: str) -> None:
@@ -89,16 +92,20 @@ def migrations_are_empty(source: str) -> bool:
     return leftover == ""
 
 
+def quote_notes(notes: str) -> str:
+    return "'" + notes.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def write_fresh_current(version: str, notes: str) -> None:
-    escaped = notes.replace("\\", "\\\\").replace("'", "\\'")
+    quoted = quote_notes(notes)
+    entries = "".join(f"    {lang}:\n      {quoted},\n" for lang in LANGUAGES)
     CURRENT.write_text(
         "import { VersionInfo } from '@start9labs/start-sdk'\n"
         "\n"
         "export const current = VersionInfo.of({\n"
         f"  version: '{version}:0',\n"
         "  releaseNotes: {\n"
-        "    en_US:\n"
-        f"      '{escaped}',\n"
+        f"{entries}"
         "  },\n"
         "  migrations: {},\n"
         "})\n",
@@ -160,22 +167,21 @@ def bump_in_place(version: str, notes: str) -> None:
     )
     if count != 1:
         die("could not set current.ts version")
-    escaped = notes.replace("\\", "\\\\").replace("'", "\\'")
-    updated, notes_count = re.subn(
-        r"(en_US:\s*\n\s*)'(?:\\.|[^'\\])*'",
-        lambda match: match.group(1) + "'" + escaped + "'",
-        updated,
-        count=1,
-    )
-    if notes_count != 1:
-        updated, notes_count = re.subn(
-            r"(en_US:\s*)'(?:\\.|[^'\\])*'",
-            lambda match: match.group(1) + "'" + escaped + "'",
-            updated,
-            count=1,
+    block = re.search(r"releaseNotes: \{\n(.*?)\n  \},", updated, flags=re.S)
+    if not block:
+        die("could not find current.ts release notes")
+    quoted = quote_notes(notes)
+    replaced = block.group(1)
+    for lang in LANGUAGES:
+        replaced, notes_count = re.subn(
+            rf"^(    {lang}:\s*){STRING_RE}",
+            lambda match: match.group(1) + quoted,
+            replaced,
+            flags=re.M,
         )
-    if notes_count != 1:
-        die("could not set current.ts release notes")
+        if notes_count != 1:
+            die(f"could not set current.ts release notes for {lang}")
+    updated = updated[: block.start(1)] + replaced + updated[block.end(1) :]
     CURRENT.write_text(updated, encoding="utf-8")
 
 

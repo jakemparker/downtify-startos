@@ -3,11 +3,12 @@
 ## A new Downtify release
 
 The **Upstream Check** workflow looks for a new Downtify release every day. When it finds one, it
-pushes a branch `upstream-<version>` that does steps 2 and 3 below (with placeholder release notes),
-resolves the GHCR multi-arch index digest, runs `npm run check`, starts Build on that branch and
-opens a pull request. If Actions may not open pull requests in this repository, it opens an issue
-with a link to open it instead. Pick up from that pull request: the rest of the steps are still
-yours. Run it by hand from the Actions tab (**Run workflow**). Nothing merges or releases by itself.
+pushes a branch `upstream-<version>` that does steps 2 and 3 below (with the same placeholder
+release notes in every language), resolves the GHCR multi-arch index digest, runs `npm run check`,
+starts Build on that branch and opens a pull request. If Actions may not open pull requests in this
+repository, it opens an issue with a link to open it instead. Pick up from that pull request: the
+rest of the steps are still yours. Run it by hand from the Actions tab (**Run workflow**). Nothing
+merges or releases by itself.
 
 A branch pushed with `GITHUB_TOKEN` does not start other workflows, so a pull request opened by
 Upstream Check does not trigger Build's `pull_request` run. The workflow starts Build with
@@ -20,8 +21,8 @@ Upstream Check does not trigger Build's `pull_request` run. The workflow starts 
    index (not a single-arch manifest) with
    `docker buildx imagetools inspect ghcr.io/henriquesebastiao/downtify:<version>` (the top `Digest:`
    line). Pinning the digest means a re-pushed tag can't change what the package installs.
-3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes` that
-   link to the upstream notes.
+3. In `startos/versions/current.ts`, set `version` to `'<upstream>:0'` and write `releaseNotes`, in every
+   language, that link to the upstream notes.
    - If the outgoing version has a migration, first spin it off to
      `startos/versions/v<upstream>_<revision>.ts` (for example `v3.15.0_1.ts`), rename its export
      (for example `v_3_15_0_1`) and add it to `other` in `startos/versions/index.ts`. Then write a
@@ -29,8 +30,9 @@ Upstream Check does not trigger Build's `pull_request` run. The workflow starts 
 4. `npm ci && npm run check && make`.
 5. Sideload the new `.s9pk` and check: the service starts, the health check goes green, sign-in works,
    a download lands in the music folder.
-6. Merge to `main`. **Tag and Release** publishes the new version to the North Cape Registry. The
-   git tag is `v<upstream>_<revision>`, for example `v3.16.1_0`.
+6. Merge to `main`. **Tag and Release** publishes the new version to the registry in the
+   `RELEASE_REGISTRY` repository variable. The git tag is `v<upstream>_<revision>`, for example
+   `v3.16.1_0`.
 
 ## A package-only change
 

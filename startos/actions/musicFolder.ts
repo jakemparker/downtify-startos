@@ -20,15 +20,16 @@ export const inputSpec = InputSpec.of({
     }
     for (const v of granted) {
       values[v.id] = v.readonly
-        ? i18n('Shared volume "${name}" (read-only: grant read/write first)', {
-            name: v.name,
-          })
+        ? i18n(
+            'Shared volume "${name}" (read-only: give Read/write access first)',
+            { name: v.name },
+          )
         : i18n('Shared volume "${name}"', { name: v.name })
     }
     return {
       name: i18n('Music Location'),
       description: i18n(
-        'Where Downtify saves music. To share it with Nextcloud and Jellyfin, create a shared volume in System > Shared Volumes, grant it to Downtify read/write, then choose it here. Shared volumes appear in every service at /mnt/volumes/<volume name>.',
+        'Where Downtify saves music. To use the music in other services too, create a shared volume in System > Shared Volumes, give Downtify Read/write access to it, then choose it here. Downtify sees it at /mnt/volumes/<volume name>.',
       ),
       default: BUILTIN,
       values,
@@ -62,7 +63,7 @@ export const musicFolder = sdk.Action.withInput(
   async ({ effects }) => ({
     name: i18n('Music Folder'),
     description: i18n(
-      'Choose whether music is saved in Downtify’s built-in storage or in a StartOS shared volume that other services can read.',
+      'Choose whether music is saved in Downtify’s built-in storage or in a StartOS shared volume that other services can use too.',
     ),
     warning: i18n(
       'Music already downloaded is not moved. Downtify restarts and lists only what is in the new location.',
@@ -104,13 +105,13 @@ export const musicFolder = sdk.Action.withInput(
     const volume = granted.find((v) => v.id === input.location)
     if (!volume) {
       throw new Error(
-        i18n('That shared volume is no longer granted to Downtify.'),
+        i18n('Downtify no longer has access to that shared volume.'),
       )
     }
     if (volume.readonly) {
       throw new Error(
         i18n(
-          'The shared volume "${name}" is granted to Downtify read-only. Downtify needs read/write access to save music. Change the grant in System > Shared Volumes.',
+          'Downtify has only Read access to the shared volume "${name}" and needs Read/write access to save music. Change its access in System > Shared Volumes.',
           { name: volume.name },
         ),
       )
@@ -124,7 +125,7 @@ export const musicFolder = sdk.Action.withInput(
       version: '1',
       title: i18n('Music Folder Saved'),
       message: i18n(
-        'Downtify now saves music to ${path}. In Jellyfin, add that same path as a music library. In Nextcloud, grant the shared volume to Nextcloud and it appears in Files as an external storage folder.',
+        'Downtify now saves music to ${path}. To use it in another service, such as a media server or file manager, give that service access to the same shared volume in System > Shared Volumes. A service that asks for the full path, such as Jellyfin, uses this same one.',
         { path: `${sharedVolumePath(volume.name)}/${subfolder}` },
       ),
       result: null,
