@@ -46,9 +46,11 @@ before bumping.
 
 ## Building and sideloading
 
-Every pull request and push to `main` builds both architectures in GitHub Actions; download the `.s9pk`
-files from the run's artifacts. To build locally you need Docker, Node 22 and `start-cli`:
-`npm ci && make` produces `downtify_x86_64.s9pk` and `downtify_aarch64.s9pk`.
+On a pull request, **Build** checks and bundles the code but does not make `.s9pk` files. To build both
+architectures from a branch, run **Build** by hand from the Actions tab (**Run workflow**) and download
+the `.s9pk` files from the run's artifacts. A push to `main` builds them too. To build locally you need
+Docker, Node 22 and `start-cli`: `npm ci && make` produces `downtify_x86_64.s9pk` and
+`downtify_aarch64.s9pk`.
 
 Install with StartOS → **Sideload**, using the file for your server (`aarch64` for ARM, `x86_64` for
 Intel/AMD), or `make install` to build and install over the LAN.
